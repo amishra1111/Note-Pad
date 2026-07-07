@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Note</title>
+<style>
+  :root{
+    --desktop: #008080;
+    --chrome: #c0c0c0;
+    --chrome-dark: #808080;
+    --chrome-darker: #000000;
+    --chrome-light: #ffffff;
+    --chrome-highlight: #dfdfdf;
+    --title-from: #000080;
+    --title-to: #1084d0;
+    --paper: #ffffff;
+    --font: 13px Tahoma, "Segoe UI", Verdana, Geneva, sans-serif;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; }
+  body{
+    background: var(--desktop);
+    background-image:
+      linear-gradient(135deg, rgba(255,255,255,.03) 25%, transparent 25%),
+      linear-gradient(225deg, rgba(255,255,255,.03) 25%, transparent 25%);
+    background-size: 6px 6px;
+    font: var(--font);
+    color:#000;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+    overflow:hidden;
+    user-select:none;
+  }
+
+  /* ---------- window chrome helpers ---------- */
+  .raised{
+    border-top:1px solid var(--chrome-light);
+    border-left:1px solid var(--chrome-light);
+    border-right:1px solid var(--chrome-darker);
+    border-bottom:1px solid var(--chrome-darker);
+    box-shadow: inset 1px 1px 0 var(--chrome-highlight), inset -1px -1px 0 var(--chrome-dark);
+    background: var(--chrome);
+  }
+  .sunken{
+    border-top:1px solid var(--chrome-darker);
+    border-left:1px solid var(--chrome-darker);
+    border-right:1px solid var(--chrome-light);
+    border-bottom:1px solid var(--chrome-light);
+    box-shadow: inset 1px 1px 0 var(--chrome-dark), inset -1px -1px 0 var(--chrome-highlight);
+  }
+
+  /* ---------- desktop area ---------- */
+  .desktop{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 24px;
+    min-height:0;
+  }
+
+  /* ---------- app window ---------- */
+  .win{
+    width: min(94vw, 640px);
+    height: min(78vh, 560px);
+    display:flex;
+    flex-direction:column;
+    background: var(--chrome);
+    border-top:2px solid var(--chrome-highlight);
+    border-left:2px solid var(--chrome-highlight);
+    border-right:2px solid var(--chrome-darker);
+    border-bottom:2px solid var(--chrome-darker);
+    box-shadow: 2px 2px 8px rgba(0,0,0,.4);
+  }
+
+  .titlebar{
+    background: linear-gradient(90deg, var(--title-from), var(--title-to));
+    color:#fff;
+    font-weight:bold;
+    font-size:13px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding: 3px 4px 3px 6px;
+    letter-spacing:.2px;
+  }
+  .titlebar .label{ display:flex; align-items:center; gap:6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .titlebar .icon{ font-size:13px; }
+  .titlebar .win-btns{ display:flex; gap:3px; }
+  .win-btn{
+    width:18px; height:16px;
+    background: var(--chrome);
+    color:#000;
+    font-size:11px;
+    line-height:14px;
+    text-align:center;
+    cursor:pointer;
+    border-top:1px solid var(--chrome-light);
+    border-left:1px solid var(--chrome-light);
+    border-right:1px solid var(--chrome-darker);
+    border-bottom:1px solid var(--chrome-darker);
+  }
+  .win-btn:active{
+    border-top:1px solid var(--chrome-darker);
+    border-left:1px solid var(--chrome-darker);
+    border-right:1px solid var(--chrome-light);
+    border-bottom:1px solid var(--chrome-light);
+  }
+
+  /* ---------- menu bar ---------- */
+  .menubar{
+    display:flex;
+    background: var(--chrome);
+    border-bottom:1px solid var(--chrome-dark);
+    padding: 1px 2px;
+    position:relative;
+  }
+  .menu-item{
+    padding:3px 8px;
+    cursor:pointer;
+    position:relative;
+  }
+  .menu-item:hover, .menu-item.open{
+    background: var(--title-from);
+    color:#fff;
+  }
+  .dropdown{
+    display:none;
+    position:absolute;
+    top:100%; left:0;
+    min-width:170px;
+    background: var(--chrome);
+    z-index:50;
+    border-top:1px solid var(--chrome-light);
+    border-left:1px solid var(--chrome-light);
+    border-right:1px solid var(--chrome-darker);
+    border-bottom:1px solid var(--chrome-darker);
+    box-shadow: 2px 2px 6px rgba(0,0,0,.35);
+    padding: 2px 0;
+  }
+  .dropdown.show{ display:block; }
+  .dropdown .opt{
+    padding: 4px 10px 4px 26px;
+    white-space:nowrap;
+    font-size:13px;
+    position:relative;
+  }
+  .dropdown .opt:hover{ background: var(--title-from); color:#fff; }
+  .dropdown .opt.disabled{ color: var(--chrome-dark); }
+  .dropdown .opt.disabled:hover{ background:none; color: var(--chrome-dark); }
+  .dropdown .sep{ height:1px; background: var(--chrome-dark); border-bottom:1px solid var(--chrome-highlight); margin:3px 2px; }
+  .dropdown .check{ position:absolute; left:8px; }
+
+  /* ---------- editor area ---------- */
+  .editor-wrap{
+    flex:1;
+    padding: 3px;
+    min-height:0;
+  }
+  textarea#pad{
+    width:100%; height:100%;
+    resize:none;
+    background: var(--paper);
+    border-top:1px solid var(--chrome-darker);
+    border-left:1px solid var(--chrome-darker);
+    border-right:1px solid var(--chrome-light);
+    border-bottom:1px solid var(--chrome-light);
+    padding: 6px 8px;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 14px;
+    line-height:1.45;
+    outline:none;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  textarea#pad.nowrap{ white-space: pre; overflow-x:auto; word-break:normal; }
+
+  /* ---------- status bar ---------- */
+  .statusbar{
+    display:flex;
+    justify-content:space-between;
+    padding: 2px 6px;
+    font-size:12px;
+    background: var(--chrome);
+    border-top:1px solid var(--chrome-light);
+  }
+  .statusbar span{ padding:0 8px; }
+  .statusbar.hidden{ display:none; }
+
+  /* ---------- modal dialogs ---------- */
+  .overlay{
+    position:fixed; inset:0;
+    background: rgba(0,0,0,.25);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    z-index:100;
+  }
+  .overlay.show{ display:flex; }
+  .dialog{
+    width: 340px;
+    background: var(--chrome);
+    border-top:2px solid var(--chrome-highlight);
+    border-left:2px solid var(--chrome-highlight);
+    border-right:2px solid var(--chrome-darker);
+    border-bottom:2px solid var(--chrome-darker);
+    box-shadow: 3px 3px 10px rgba(0,0,0,.45);
+  }
+  .dialog .titlebar{ font-size:12px; }
+  .dialog-body{ padding: 14px 16px; font-size:13px; }
+  .dialog-body p{ margin:0 0 12px; line-height:1.5; }
+  .dialog-body label{ display:block; margin-bottom:4px; }
+  .dialog-body input[type=text]{
+    width:100%;
+    padding:4px 6px;
+    font: 13px Tahoma, sans-serif;
+    margin-bottom:10px;
+  }
+  .dialog-body input[type=text].sunken, .dialog-body select.sunken{
+    border-top:1px solid var(--chrome-darker);
+    border-left:1px solid var(--chrome-darker);
+    border-right:1px solid var(--chrome-light);
+    border-bottom:1px solid var(--chrome-light);
+  }
+  .dialog-actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:8px;
+    padding: 4px 16px 14px;
+  }
+  .btn{
+    min-width:74px;
+    padding:5px 10px;
+    background: var(--chrome);
+    font: 13px Tahoma, sans-serif;
+    cursor:pointer;
+    border-top:1px solid var(--chrome-light);
+    border-left:1px solid var(--chrome-light);
+    border-right:1px solid var(--chrome-darker);
+    border-bottom:1px solid var(--chrome-darker);
+  }
+  .btn:active{
+    border-top:1px solid var(--chrome-darker);
+    border-left:1px solid var(--chrome-darker);
+    border-right:1px solid var(--chrome-light);
+    border-bottom:1px solid var(--chrome-light);
+  }
+  .row{ display:flex; gap:10px; }
+  .row > div{ flex:1; }
+
+  /* ---------- taskbar ---------- */
+  .taskbar{
+    height:30px;
+    background: var(--chrome);
+    border-top:1px solid var(--chrome-light);
+    display:flex;
+    align-items:center;
+    padding: 2px 3px;
+    gap:6px;
+    flex-shrink:0;
+  }
+  .start-btn{
+    display:flex; align-items:center; gap:5px;
+    padding:3px 8px;
+    font-weight:bold;
+    font-size:13px;
+    background: var(--chrome);
+    cursor:pointer;
+    border-top:1px solid var(--chrome-light);
+    border-left:1px solid var(--chrome-light);
+    border-right:1px solid var(--chrome-darker);
+    border-bottom:1px solid var(--chrome-darker);
+  }
+  .start-btn:active{
+    border-top:1px solid var(--chrome-darker);
+    border-left:1px solid var(--chrome-darker);
+    border-right:1px solid var(--chrome-light);
+    border-bottom:1px solid var(--chrome-light);
+  }
+  .start-flag{ font-size:14px; }
+  .task-item{
+    flex:0 0 auto;
+    display:flex; align-items:center; gap:5px;
+    padding:3px 10px;
+    font-size:13px;
+    max-width:180px;
+    overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+    border-top:1px solid var(--chrome-darker);
+    border-left:1px solid var(--chrome-darker);
+    border-right:1px solid var(--chrome-light);
+    border-bottom:1px solid var(--chrome-light);
+    background: var(--chrome-highlight);
+  }
+  .taskbar-spacer{ flex:1; }
+  .clock{
+    padding: 3px 10px;
+    font-size:12px;
+    border-top:1px solid var(--chrome-darker);
+    border-left:1px solid var(--chrome-darker);
+    border-right:1px solid var(--chrome-light);
+    border-bottom:1px solid var(--chrome-light);
+  }
+
+  input[type=file]{ display:none; }
+</style>
+</head>
+<body>
+
+<div class="desktop">
+  <div class="win" id="winApp">
+    <div class="titlebar">
+      <div class="label"><span class="icon">📝</span><span id="titleText">Untitled - My Note</span></div>
+      <div class="win-btns">
+        <div class="win-btn" title="Minimize">_</div>
+        <div class="win-btn" title="Maximize">☐</div>
+        <div class="win-btn" id="closeBtn" title="Close">✕</div>
+      </div>
+    </div>
+
+    <div class="menubar" id="menubar">
+      <div class="menu-item" data-menu="file">File
+        <div class="dropdown" data-dropdown="file">
+          <div class="opt" data-action="new">New</div>
+          <div class="opt" data-action="open">Open...</div>
+          <div class="opt" data-action="save">Save</div>
+          <div class="opt" data-action="saveas">Save as...</div>
+          <div class="sep"></div>
+          <div class="opt" data-action="print">Print...</div>
+          <div class="sep"></div>
+          <div class="opt" data-action="exit">Exit</div>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="edit">Edit
+        <div class="dropdown" data-dropdown="edit">
+          <div class="opt" data-action="undo">Undo</div>
+          <div class="sep"></div>
+          <div class="opt" data-action="cut">Cut</div>
+          <div class="opt" data-action="copy">Copy</div>
+          <div class="opt" data-action="paste">Paste</div>
+          <div class="opt" data-action="delete">Delete</div>
+          <div class="sep"></div>
+          <div class="opt" data-action="find">Find...</div>
+          <div class="opt" data-action="replace">Replace...</div>
+          <div class="opt" data-action="selectall">Select All</div>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="format">Format
+        <div class="dropdown" data-dropdown="format">
+          <div class="opt" data-action="wordwrap"><span class="check" id="wrapCheck">✓</span>Word Wrap</div>
+          <div class="opt" data-action="font">Font...</div>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="view">View
+        <div class="dropdown" data-dropdown="view">
+          <div class="opt" data-action="statusbar"><span class="check" id="statusCheck">✓</span>Status Bar</div>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="help">Help
+        <div class="dropdown" data-dropdown="help">
+          <div class="opt" data-action="viewhelp">View Help</div>
+          <div class="sep"></div>
+          <div class="opt" data-action="about">About My Note</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="editor-wrap">
+      <textarea id="pad" spellcheck="false"></textarea>
+    </div>
+
+    <div class="statusbar" id="statusbar">
+      <span id="lnCol">Ln 1, Col 1</span>
+      <span id="charCount">0 characters</span>
+    </div>
+  </div>
+</div>
+
+<div class="taskbar">
+  <div class="start-btn" id="startBtn"><span class="start-flag">⊞</span>Start</div>
+  <div class="task-item">📝 <span id="taskLabel">Untitled - My Note</span></div>
+  <div class="taskbar-spacer"></div>
+  <div class="clock" id="clock">00:00</div>
+</div>
+
+<input type="file" id="fileInput" accept=".txt,text/plain">
+
+<!-- Generic dialog: About / Help -->
+<div class="overlay" id="infoOverlay">
+  <div class="dialog">
+    <div class="titlebar">
+      <div class="label"><span id="infoTitle">About My Note</span></div>
+      <div class="win-btns"><div class="win-btn" data-close="infoOverlay">✕</div></div>
+    </div>
+    <div class="dialog-body">
+      <p id="infoBody"></p>
+    </div>
+    <div class="dialog-actions"><div class="btn" data-close="infoOverlay">OK</div></div>
+  </div>
+</div>
+
+<!-- Exit confirm dialog -->
+<div class="overlay" id="exitOverlay">
+  <div class="dialog">
+    <div class="titlebar">
+      <div class="label"><span>Quit</span></div>
+      <div class="win-btns"><div class="win-btn" data-close="exitOverlay">✕</div></div>
+    </div>
+    <div class="dialog-body">
+      <p>Do you really want to quit?</p>
+    </div>
+    <div class="dialog-actions">
+      <div class="btn" id="exitOk">OK</div>
+      <div class="btn" data-close="exitOverlay">Cancel</div>
+    </div>
+  </div>
+</div>
+
+<!-- Find dialog -->
+<div class="overlay" id="findOverlay">
+  <div class="dialog">
+    <div class="titlebar">
+      <div class="label"><span>Find</span></div>
+      <div class="win-btns"><div class="win-btn" data-close="findOverlay">✕</div></div>
+    </div>
+    <div class="dialog-body">
+      <label for="findText">Find what:</label>
+      <input type="text" id="findText" class="sunken">
+      <div id="findMsg" style="min-height:16px;color:#000;"></div>
+    </div>
+    <div class="dialog-actions">
+      <div class="btn" id="findNext">Find Next</div>
+      <div class="btn" data-close="findOverlay">Cancel</div>
+    </div>
+  </div>
+</div>
+
+<!-- Replace dialog -->
+<div class="overlay" id="replaceOverlay">
+  <div class="dialog">
+    <div class="titlebar">
+      <div class="label"><span>Replace</span></div>
+      <div class="win-btns"><div class="win-btn" data-close="replaceOverlay">✕</div></div>
+    </div>
+    <div class="dialog-body">
+      <label for="replaceFind">Find what:</label>
+      <input type="text" id="replaceFind" class="sunken">
+      <label for="replaceWith">Replace with:</label>
+      <input type="text" id="replaceWith" class="sunken">
+      <div id="replaceMsg" style="min-height:16px;"></div>
+    </div>
+    <div class="dialog-actions">
+      <div class="btn" id="replaceOne">Replace</div>
+      <div class="btn" id="replaceAll">Replace All</div>
+      <div class="btn" data-close="replaceOverlay">Cancel</div>
+    </div>
+  </div>
+</div>
+
+<!-- Font dialog -->
+<div class="overlay" id="fontOverlay">
+  <div class="dialog">
+    <div class="titlebar">
+      <div class="label"><span>Font</span></div>
+      <div class="win-btns"><div class="win-btn" data-close="fontOverlay">✕</div></div>
+    </div>
+    <div class="dialog-body">
+      <div class="row">
+        <div>
+          <label for="fontFamily">Font:</label>
+          <select id="fontFamily" class="sunken" style="width:100%;padding:4px;">
+            <option value="'Consolas','Courier New',monospace">Consolas</option>
+            <option value="'Courier New',monospace">Courier New</option>
+            <option value="Tahoma,sans-serif">Tahoma</option>
+            <option value="'Times New Roman',serif">Times New Roman</option>
+            <option value="Arial,sans-serif">Arial</option>
+          </select>
+        </div>
+        <div>
+          <label for="fontSize">Size:</label>
+          <select id="fontSize" class="sunken" style="width:100%;padding:4px;">
+            <option>10</option><option>12</option><option selected>14</option>
+            <option>16</option><option>18</option><option>24</option><option>32</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <div class="btn" id="fontOk">OK</div>
+      <div class="btn" data-close="fontOverlay">Cancel</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const pad = document.getElementById('pad');
+  const titleText = document.getElementById('titleText');
+  const taskLabel = document.getElementById('taskLabel');
+  const lnCol = document.getElementById('lnCol');
+  const charCount = document.getElementById('charCount');
+  const statusbar = document.getElementById('statusbar');
+  const statusCheck = document.getElementById('statusCheck');
+  const wrapCheck = document.getElementById('wrapCheck');
+  const fileInput = document.getElementById('fileInput');
+
+  let currentFilename = 'Untitled';
+  let isDirty = false;
+  let wordWrapOn = true;
+
+  function markDirty(){
+    isDirty = true;
+    updateTitle();
+  }
+  function updateTitle(){
+    const name = currentFilename + (isDirty ? ' *' : '');
+    titleText.textContent = name + ' - My Note';
+    taskLabel.textContent = name + ' - My Note';
+  }
+  updateTitle();
+
+  pad.addEventListener('input', () => { markDirty(); updateStatus(); });
+  pad.addEventListener('keyup', updateStatus);
+  pad.addEventListener('click', updateStatus);
+
+  function updateStatus(){
+    const value = pad.value;
+    const pos = pad.selectionStart;
+    const upToCursor = value.slice(0, pos);
+    const lines = upToCursor.split('\n');
+    const line = lines.length;
+    const col = lines[lines.length - 1].length + 1;
+    lnCol.textContent = `Ln ${line}, Col ${col}`;
+    charCount.textContent = `${value.length} characters`;
+  }
+
+  /* ---------- menu open/close ---------- */
+  const menuItems = document.querySelectorAll('.menu-item');
+  let openMenu = null;
+
+  function closeMenus(){
+    document.querySelectorAll('.dropdown').forEach(d => d.classList.remove('show'));
+    menuItems.forEach(m => m.classList.remove('open'));
+    openMenu = null;
+  }
+
+  menuItems.forEach(item => {
+    const key = item.dataset.menu;
+    const dropdown = item.querySelector('.dropdown');
+    item.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if(openMenu === key){ closeMenus(); return; }
+      closeMenus();
+      dropdown.classList.add('show');
+      item.classList.add('open');
+      openMenu = key;
+    });
+    item.addEventListener('mouseenter', () => {
+      if(openMenu && openMenu !== key){
+        closeMenus();
+        dropdown.classList.add('show');
+        item.classList.add('open');
+        openMenu = key;
+      }
+    });
+  });
+  document.addEventListener('click', closeMenus);
+  document.addEventListener('keydown', e => { if(e.key === 'Escape') closeMenus(); });
+
+  /* ---------- dialog helpers ---------- */
+  function openDialog(id){ document.getElementById(id).classList.add('show'); }
+  function closeDialog(id){ document.getElementById(id).classList.remove('show'); }
+  document.querySelectorAll('[data-close]').forEach(el => {
+    el.addEventListener('click', () => closeDialog(el.dataset.close));
+  });
+
+  function showInfo(title, body){
+    document.getElementById('infoTitle').textContent = title;
+    document.getElementById('infoBody').textContent = body;
+    openDialog('infoOverlay');
+  }
+
+  /* ---------- File menu actions ---------- */
+  function doNew(){
+    if(isDirty && !confirm('You have unsaved changes. Discard them and start a new document?')) return;
+    pad.value = '';
+    currentFilename = 'Untitled';
+    isDirty = false;
+    updateTitle();
+    updateStatus();
+  }
+
+  function doOpen(){
+    fileInput.value = '';
+    fileInput.click();
+  }
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pad.value = reader.result;
+      currentFilename = file.name.replace(/\.[^/.]+$/, '') || file.name;
+      isDirty = false;
+      updateTitle();
+      updateStatus();
+    };
+    reader.readAsText(file);
+  });
+
+  function triggerDownload(filename){
+    const blob = new Blob([pad.value], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename.endsWith('.txt') ? filename : filename + '.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function doSave(){
+    triggerDownload(currentFilename);
+    isDirty = false;
+    updateTitle();
+  }
+
+  function doSaveAs(){
+    const name = prompt('Save as (filename):', currentFilename === 'Untitled' ? 'Untitled.txt' : currentFilename + '.txt');
+    if(name === null || name.trim() === '') return;
+    currentFilename = name.replace(/\.txt$/,'');
+    triggerDownload(name);
+    isDirty = false;
+    updateTitle();
+  }
+
+  function doPrint(){
+    const w = window.open('', '_blank');
+    w.document.write('<pre style="font-family:Consolas,monospace;white-space:pre-wrap;">' +
+      pad.value.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</pre>');
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
+  function doExit(){
+    openDialog('exitOverlay');
+  }
+  document.getElementById('exitOk').addEventListener('click', () => {
+    closeDialog('exitOverlay');
+    document.querySelector('.win').style.display = 'none';
+    document.querySelector('.desktop').innerHTML =
+      '<div style="color:#fff;font:14px Tahoma;text-align:center;">Program closed.<br><br>Refresh the page to reopen My Note.</div>';
+  });
+  document.getElementById('closeBtn').addEventListener('click', doExit);
+
+  /* ---------- Edit menu actions ---------- */
+  function doUndo(){ try{ document.execCommand('undo'); }catch(e){} pad.focus(); }
+  function doCut(){ pad.focus(); try{ document.execCommand('cut'); }catch(e){ alert('Use Ctrl+X to cut.'); } markDirty(); updateStatus(); }
+  function doCopy(){ pad.focus(); try{ document.execCommand('copy'); }catch(e){ alert('Use Ctrl+C to copy.'); } }
+  function doPaste(){ pad.focus(); try{ document.execCommand('paste'); }catch(e){ alert('Use Ctrl+V to paste.'); } markDirty(); updateStatus(); }
+  function doDelete(){
+    const start = pad.selectionStart, end = pad.selectionEnd;
+    if(start === end) return;
+    pad.value = pad.value.slice(0, start) + pad.value.slice(end);
+    pad.selectionStart = pad.selectionEnd = start;
+    pad.focus();
+    markDirty(); updateStatus();
+  }
+  function doSelectAll(){ pad.focus(); pad.select(); }
+
+  let lastFindIndex = -1;
+  function doFind(){
+    document.getElementById('findMsg').textContent = '';
+    openDialog('findOverlay');
+    document.getElementById('findText').focus();
+  }
+  document.getElementById('findNext').addEventListener('click', () => {
+    const term = document.getElementById('findText').value;
+    const msg = document.getElementById('findMsg');
+    if(!term){ msg.textContent = 'Enter text to find.'; return; }
+    const value = pad.value;
+    const from = lastFindIndex >= 0 ? lastFindIndex + term.length : (pad.selectionEnd || 0);
+    let idx = value.indexOf(term, from);
+    if(idx === -1) idx = value.indexOf(term, 0);
+    if(idx === -1){ msg.textContent = `Cannot find "${term}"`; lastFindIndex = -1; return; }
+    pad.focus();
+    pad.setSelectionRange(idx, idx + term.length);
+    lastFindIndex = idx;
+    msg.textContent = '';
+    updateStatus();
+  });
+
+  function doReplace(){
+    document.getElementById('replaceMsg').textContent = '';
+    openDialog('replaceOverlay');
+    document.getElementById('replaceFind').focus();
+  }
+  document.getElementById('replaceOne').addEventListener('click', () => {
+    const term = document.getElementById('replaceFind').value;
+    const withText = document.getElementById('replaceWith').value;
+    const msg = document.getElementById('replaceMsg');
+    if(!term){ msg.textContent = 'Enter text to find.'; return; }
+    const idx = pad.value.indexOf(term);
+    if(idx === -1){ msg.textContent = `Cannot find "${term}"`; return; }
+    pad.value = pad.value.slice(0, idx) + withText + pad.value.slice(idx + term.length);
+    pad.focus();
+    pad.setSelectionRange(idx, idx + withText.length);
+    markDirty(); updateStatus();
+    msg.textContent = 'Replaced.';
+  });
+  document.getElementById('replaceAll').addEventListener('click', () => {
+    const term = document.getElementById('replaceFind').value;
+    const withText = document.getElementById('replaceWith').value;
+    const msg = document.getElementById('replaceMsg');
+    if(!term){ msg.textContent = 'Enter text to find.'; return; }
+    const count = pad.value.split(term).length - 1;
+    if(count === 0){ msg.textContent = `Cannot find "${term}"`; return; }
+    pad.value = pad.value.split(term).join(withText);
+    markDirty(); updateStatus();
+    msg.textContent = `Replaced ${count} occurrence(s).`;
+  });
+
+  /* ---------- Format menu actions ---------- */
+  function toggleWordWrap(){
+    wordWrapOn = !wordWrapOn;
+    pad.classList.toggle('nowrap', !wordWrapOn);
+    wrapCheck.style.visibility = wordWrapOn ? 'visible' : 'hidden';
+  }
+
+  function doFont(){ openDialog('fontOverlay'); }
+  document.getElementById('fontOk').addEventListener('click', () => {
+    const family = document.getElementById('fontFamily').value;
+    const size = document.getElementById('fontSize').value;
+    pad.style.fontFamily = family;
+    pad.style.fontSize = size + 'px';
+    closeDialog('fontOverlay');
+  });
+
+  /* ---------- View menu actions ---------- */
+  function toggleStatusBar(){
+    const hidden = statusbar.classList.toggle('hidden');
+    statusCheck.style.visibility = hidden ? 'hidden' : 'visible';
+  }
+
+  /* ---------- Help menu actions ---------- */
+  function doViewHelp(){
+    showInfo('My Note Help',
+      'File menu: New, Open, Save, Save As, Print, Exit.\n' +
+      'Edit menu: Undo, Cut, Copy, Paste, Delete, Find, Replace, Select All.\n' +
+      'Format menu: toggle Word Wrap, change Font.\n' +
+      'View menu: toggle the Status Bar.\n\n' +
+      'Everything runs locally in your browser — nothing you type is uploaded anywhere.');
+  }
+  function doAbout(){
+    showInfo('About My Note', 'This text editor is created for my GUI.\nWeb edition, ported from the original Tkinter desktop app.');
+  }
+
+  /* ---------- action dispatch ---------- */
+  const actions = {
+    new: doNew, open: doOpen, save: doSave, saveas: doSaveAs, print: doPrint, exit: doExit,
+    undo: doUndo, cut: doCut, copy: doCopy, paste: doPaste, delete: doDelete,
+    find: doFind, replace: doReplace, selectall: doSelectAll,
+    wordwrap: toggleWordWrap, font: doFont,
+    statusbar: toggleStatusBar,
+    viewhelp: doViewHelp, about: doAbout
+  };
+  document.querySelectorAll('.opt').forEach(opt => {
+    opt.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const fn = actions[opt.dataset.action];
+      if(fn) fn();
+      closeMenus();
+    });
+  });
+
+  /* ---------- warn before leaving with unsaved changes ---------- */
+  window.addEventListener('beforeunload', (e) => {
+    if(isDirty){ e.preventDefault(); e.returnValue = ''; }
+  });
+
+  /* ---------- taskbar clock ---------- */
+  function tick(){
+    const now = new Date();
+    let h = now.getHours(), m = now.getMinutes();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if(h === 0) h = 12;
+    document.getElementById('clock').textContent =
+      `${h}:${String(m).padStart(2,'0')} ${ampm}`;
+  }
+  tick();
+  setInterval(tick, 1000 * 15);
+
+  document.getElementById('startBtn').addEventListener('click', () => {
+    showInfo('Start', 'This is a decorative Start button — a nod to the desktop this notepad is styled after.');
+  });
+
+  updateStatus();
+})();
+</script>
+
+</body>
+</html>
